@@ -1,1 +1,126 @@
-{% extends 'base.html' %}{% block title %}{{ book.title }} · LibriNova{% endblock %}{% block content %}<section class="detail"><div class="cover cover-2 detail-cover"><span>{{ book.categories or 'LIBRINOVA READING ROOM' }}</span><b>{{ book.title[:1] }}</b></div><div><a class="text-link" href="{{ url_for('catalog') }}">← Back to the catalog</a><span class="eyebrow detail-eyebrow">BOOK DETAILS</span><h1>{{ book.title }}</h1><p class="detail-author">{{ book.authors or 'Author information unavailable' }}</p><p class="description">{{ book.description or 'A description has not been added yet. Visit the library to learn more about this book.' }}</p><div class="availability-box"><strong>{{ book.available or 0 }}</strong><span>copies available <small>{{ book.copies or 0 }} copies in the collection</small></span></div><dl class="metadata">{% if book.isbn %}<div><dt>ISBN</dt><dd>{{ book.isbn }}</dd></div>{% endif %}{% if book.publication_year %}<div><dt>Publication year</dt><dd>{{ book.publication_year }}</dd></div>{% endif %}{% if book.publisher %}<div><dt>Publisher</dt><dd>{{ book.publisher }}</dd></div>{% endif %}{% if book.categories %}<div><dt>Categories</dt><dd>{{ book.categories }}</dd></div>{% endif %}</dl><p class="small-note">For borrowing and reservations, please speak with library staff. The current database schema does not include reader credentials or self-service borrowing rules.</p></div></section>{% endblock %}
+{% extends 'base.html' %}
+{% block title %}
+  {{ book.title }} · LibriNova
+{% endblock %}
+{% block content %}
+  <section class="detail">
+    <div class="cover cover-2 detail-cover">
+      <span>
+        {{ book.categories or 'LIBRINOVA READING ROOM' }}
+      </span>
+      <b>
+        {{ book.title[:1] }}
+      </b>
+    </div>
+    <div>
+      <a class="text-link" href="{{ url_for('catalog') }}">
+        ← Back to the catalog
+      </a>
+      <span class="eyebrow detail-eyebrow">
+        BOOK DETAILS
+      </span>
+      <h1>
+        {{ book.title }}
+      </h1>
+      <p class="detail-author">
+        {{ book.authors or 'Author information unavailable' }}
+      </p>
+      <p class="description">
+        {{ book.description or 'A description has not been added yet. Visit the library to learn more about this book.' }}
+      </p>
+      <div class="availability-box">
+        <strong>
+          {{ book.available or 0 }}
+        </strong>
+        <span>
+          copies available
+          <small>
+            {{ book.copies or 0 }} copies in the collection
+          </small>
+        </span>
+      </div>
+      <dl class="metadata">
+        {% if book.isbn %}
+          <div>
+            <dt>
+              ISBN
+            </dt>
+            <dd>
+              {{ book.isbn }}
+            </dd>
+          </div>
+        {% endif %}
+        {% if book.publication_year %}
+          <div>
+            <dt>
+              Publication year
+            </dt>
+            <dd>
+              {{ book.publication_year }}
+            </dd>
+          </div>
+        {% endif %}
+        {% if book.publisher %}
+          <div>
+            <dt>
+              Publisher
+            </dt>
+            <dd>
+              {{ book.publisher }}
+            </dd>
+          </div>
+        {% endif %}
+        {% if book.categories %}
+          <div>
+            <dt>
+              Categories
+            </dt>
+            <dd>
+              {{ book.categories }}
+            </dd>
+          </div>
+        {% endif %}
+      </dl>
+      <p class="small-note">
+        For borrowing and reservations, please speak with library staff at the desk. Online borrowing is not supported.
+      </p>
+      {% if session.get('staff_id') %}
+        <div class="staff-copies" style="margin-top:1.5rem">
+          <h3>Physical copies (staff view)</h3>
+          <form method="post" action="{{ url_for('add_book_copy', book_id=book.book_id) }}" style="display:flex;gap:.5rem;margin:.75rem 0">
+            <input name="barcode" required placeholder="New copy barcode (e.g. LN-0002-C)" style="padding:.45rem .7rem">
+            <button class="button" type="submit">Add copy</button>
+          </form>
+          {% if copies_list %}
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>
+                  Barcode
+                </th>
+                <th>
+                  Status
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for cp in copies_list %}
+                <tr>
+                  <td>
+                    <code>
+                      {{ cp.barcode }}
+                    </code>
+                  </td>
+                  <td>
+                    {{ cp.status }}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          {% endif %}
+        </div>
+      {% endif %}
+    </div>
+  </section>
+{% endblock %}

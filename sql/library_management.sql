@@ -1,7 +1,7 @@
--- Harbor Library Management System
+-- Librinova Library Management System
 -- MySQL 8.0+ | Run in a project database; sample data is fictional.
-CREATE DATABASE IF NOT EXISTS harbor_library CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
-USE harbor_library;
+CREATE DATABASE IF NOT EXISTS librinova CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+USE librinova;
 
 CREATE TABLE publishers (
   publisher_id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,

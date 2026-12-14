@@ -1,1 +1,51 @@
-{% extends 'base.html' %}{% block title %}Staff sign in · LibriNova{% endblock %}{% block content %}<section class="page-intro"><span class="eyebrow">LIBRARY STAFF</span><h1>Staff sign in.</h1><p>Sign in to access the library operations dashboard.</p></section><section class="form-layout staff-login-layout"><div class="form-card"><h2>Welcome to the staff desk</h2><p class="muted">Use your active employee number and the staff password configured by the library administrator.</p><form method="post" class="staff-form"><label>Employee number <input name="employee_number" required autocomplete="username" placeholder="e.g. E-01"></label><label>Password <input name="password" type="password" required autocomplete="current-password"></label><button class="button">Sign in →</button></form></div><aside class="side-note"><span class="eyebrow">SECURE ACCESS</span><h3>Staff tools</h3><p>Dashboard, member registration, circulation, reservations, and reports are available to signed-in staff.</p></aside></section>{% endblock %}
+{% extends 'base.html' %}
+{% block title %}
+  Staff sign in · LibriNova
+{% endblock %}
+{% block content %}
+  <section class="page-intro">
+    <span class="eyebrow">
+      LIBRARY STAFF
+    </span>
+    <h1>
+      Staff sign in.
+    </h1>
+    <p>
+      Sign in to access the library operations dashboard.
+    </p>
+  </section>
+  <section class="form-layout staff-login-layout">
+    <div class="form-card">
+      <h2>
+        Welcome to the staff desk
+      </h2>
+      <p class="muted">
+        Use your active employee number and the staff password configured by the library administrator.
+      </p>
+      <form method="post" class="staff-form">
+        <label>
+          Employee number
+          <input name="employee_number" required autocomplete="username" placeholder="e.g. E-01">
+        </label>
+        <label>
+          Password
+          <input name="password" type="password" required autocomplete="current-password">
+        </label>
+        <button class="button">
+          Sign in →
+        </button>
+      </form>
+    </div>
+    <aside class="side-note">
+      <span class="eyebrow">
+        SECURE ACCESS
+      </span>
+      <h3>
+        Staff tools
+      </h3>
+      <p>
+        Dashboard, member registration, circulation, reservations, and reports are available to signed-in staff.
+      </p>
+    </aside>
+  </section>
+{% endblock %}

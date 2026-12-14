@@ -30,7 +30,7 @@ def connection():
         port=int(os.environ.get("DB_PORT", "3306")),
         user=os.environ.get("DB_USER", "root"),
         password=os.environ.get("DB_PASSWORD", ""),
-        database=os.environ.get("DB_NAME", "harbor_library"),
+        database=os.environ.get("DB_NAME", "librinova"),
         charset="utf8mb4",
     )
     try:
@@ -117,7 +117,28 @@ def book_detail(book_id):
         LEFT JOIN book_categories bc ON bc.book_id=b.book_id LEFT JOIN categories c ON c.category_id=bc.category_id
         LEFT JOIN book_copies cp ON cp.book_id=b.book_id WHERE b.book_id=%s GROUP BY b.book_id""", (book_id,), one=True)
     if not book: abort(404)
-    return render_template("book.html", book=book)
+    copies_list = query("SELECT copy_id,barcode,status FROM book_copies WHERE book_id=%s ORDER BY copy_id", (book_id,)) if session.get("staff_id") else []
+    return render_template("book.html", book=book, copies_list=copies_list)
+
+
+@app.route("/books/<int:book_id>/copies", methods=["POST"])
+@staff_required
+def add_book_copy(book_id):
+    barcode = request.form.get("barcode", "").strip()[:64]
+    if not barcode:
+        flash("Please enter a barcode.", "error")
+        return redirect(url_for("book_detail", book_id=book_id))
+    with connection() as conn:
+        cur = conn.cursor()
+        try:
+            cur.execute("INSERT INTO book_copies(book_id,barcode,status) VALUES (%s,%s,'available')", (book_id, barcode))
+            conn.commit()
+            flash(f"Added physical copy {barcode}.", "success")
+        except Exception:
+            conn.rollback()
+            flash("Could not add copy (barcode may already exist).", "error")
+        cur.close()
+    return redirect(url_for("book_detail", book_id=book_id))
 
 
 @app.route("/about")
@@ -135,14 +156,18 @@ def member_register():
         if not name:
             flash("Please enter the member's name.", "error")
             return render_template("member_register.html")
-        card_number="LN-"+datetime.now().strftime("%y%m%d%H%M%S%f")
         with connection() as conn:
             cur=conn.cursor()
+            cur.execute("SELECT COALESCE(MAX(CAST(SUBSTRING(card_number, 3) AS UNSIGNED)), 1000) FROM members WHERE card_number REGEXP '^M-[0-9]+$'")
+            next_num = cur.fetchone()[0] + 1
+            card_number = f"M-{next_num}"
             cur.execute("INSERT INTO members(card_number,name,phone,email,address,status) VALUES (%s,%s,%s,%s,%s,'active')", (card_number,name,phone,email,address))
             conn.commit(); member_id=cur.lastrowid; cur.close()
         flash(f"Member registered successfully. Card number: {card_number} (member ID {member_id}).", "success")
         return redirect(url_for("member_register"))
-    return render_template("member_register.html")
+    q = request.args.get("q", "").strip()
+    members = query("SELECT member_id,card_number,name,email,phone,address,status FROM members WHERE (%s='' OR name LIKE %s OR card_number LIKE %s OR email LIKE %s) ORDER BY member_id DESC LIMIT 50", (q, f"%{q}%", f"%{q}%", f"%{q}%"))
+    return render_template("member_register.html", members=members, q=q)
 
 
 @app.route("/login")
@@ -175,7 +200,38 @@ def checkout():
                 else: conn.commit(); flash(f"Checkout recorded for {copy['title']}.", "success")
             cur.close()
         return redirect(url_for("checkout"))
-    return render_template("checkout.html")
+    active_loans = query("""SELECT l.loan_id,b.title,bc.barcode,m.name member_name,m.card_number,l.borrowed_at,l.due_at,(l.due_at < NOW()) is_overdue
+        FROM loans l JOIN book_copies bc ON bc.copy_id=l.copy_id JOIN books b ON b.book_id=bc.book_id JOIN members m ON m.member_id=l.member_id
+        WHERE l.returned_at IS NULL ORDER BY l.due_at ASC""")
+    return render_template("checkout.html", active_loans=active_loans)
+
+
+@app.route("/circulation/return/<int:loan_id>", methods=["POST"])
+@staff_required
+def return_book(loan_id):
+    with connection() as conn:
+        conn.start_transaction(); cur=conn.cursor(dictionary=True)
+        cur.execute("SELECT loan_id,copy_id FROM loans WHERE loan_id=%s AND returned_at IS NULL FOR UPDATE", (loan_id,))
+        loan=cur.fetchone()
+        if not loan:
+            conn.rollback(); flash("Active loan not found or already returned.", "error")
+        else:
+            cur.execute("UPDATE loans SET returned_at=NOW(), checkin_staff_id=%s WHERE loan_id=%s", (session["staff_id"], loan_id))
+            cur.execute("UPDATE book_copies SET status='available' WHERE copy_id=%s", (loan["copy_id"],))
+            conn.commit(); flash("Book returned and copy marked available.", "success")
+        cur.close()
+    return redirect(url_for("checkout"))
+
+
+@app.route("/circulation/renew/<int:loan_id>", methods=["POST"])
+@staff_required
+def renew_loan(loan_id):
+    with connection() as conn:
+        cur=conn.cursor()
+        cur.execute("UPDATE loans SET due_at=DATE_ADD(due_at, INTERVAL 7 DAY), renewal_count=renewal_count+1 WHERE loan_id=%s AND returned_at IS NULL", (loan_id,))
+        conn.commit(); changed=cur.rowcount; cur.close()
+    flash("Loan renewed by 7 days." if changed else "Active loan not found.", "success" if changed else "error")
+    return redirect(url_for("checkout"))
 
 
 @app.route("/reservations", methods=["GET", "POST"])
@@ -194,10 +250,46 @@ def reservations():
                 else: cur.execute("INSERT INTO reservations(member_id,book_id) VALUES (%s,%s)", (member['member_id'],book_id)); conn.commit(); flash("Reservation added to the queue.", "success")
             cur.close()
         return redirect(url_for("reservations"))
-    rows=query("""SELECT r.reservation_id,r.status,r.reserved_at,m.card_number,m.name,b.title,ROW_NUMBER() OVER(PARTITION BY r.book_id ORDER BY r.reserved_at) queue_position FROM reservations r JOIN members m ON m.member_id=r.member_id JOIN books b ON b.book_id=r.book_id WHERE r.status IN ('queued','ready') ORDER BY r.reserved_at""")
+    rows=query("""SELECT r.reservation_id,r.status,r.reserved_at,r.ready_at,r.expires_at,m.card_number,m.name,b.title,ROW_NUMBER() OVER(PARTITION BY r.book_id ORDER BY r.reserved_at) queue_position FROM reservations r JOIN members m ON m.member_id=r.member_id JOIN books b ON b.book_id=r.book_id WHERE r.status IN ('queued','ready') ORDER BY r.reserved_at""")
     books=query("SELECT book_id,title FROM books ORDER BY title")
     reports=query("SELECT status,COUNT(*) fine_count,COALESCE(SUM(amount),0) total_amount FROM fines GROUP BY status ORDER BY status")
-    return render_template("reservations.html", reservations=rows, books=books, reports=reports)
+    fines_list=query("""SELECT f.fine_id,f.fine_type,f.amount,f.status,f.issued_at,m.name member_name,m.card_number,b.title
+        FROM fines f JOIN loans l ON l.loan_id=f.loan_id JOIN members m ON m.member_id=l.member_id
+        JOIN book_copies bc ON bc.copy_id=l.copy_id JOIN books b ON b.book_id=bc.book_id ORDER BY f.issued_at DESC LIMIT 30""")
+    return render_template("reservations.html", reservations=rows, books=books, reports=reports, fines_list=fines_list)
+
+
+@app.route("/fines/<int:fine_id>/<action>", methods=["POST"])
+@staff_required
+def fine_action(fine_id, action):
+    if action not in ("paid", "waived"): abort(404)
+    with connection() as conn:
+        cur=conn.cursor()
+        cur.execute("UPDATE fines SET status=%s, resolved_at=NOW() WHERE fine_id=%s AND status='unpaid'", (action, fine_id))
+        conn.commit(); changed=cur.rowcount; cur.close()
+    flash(f"Fine marked {action}." if changed else "Fine could not be updated.", "success" if changed else "error")
+    return redirect(url_for("reservations"))
+
+
+@app.route("/reservations/<int:reservation_id>/<action>", methods=["POST"])
+@staff_required
+def reservation_action(reservation_id, action):
+    updates = {
+        "ready": ("UPDATE reservations SET status='ready', ready_at=NOW(), expires_at=DATE_ADD(NOW(), INTERVAL 3 DAY) WHERE reservation_id=%s AND status='queued'", "Reservation marked ready (expires in 3 days)."),
+        "fulfill": ("UPDATE reservations SET status='fulfilled', fulfilled_at=NOW() WHERE reservation_id=%s AND status IN ('queued','ready')", "Reservation marked fulfilled."),
+        "cancel": ("UPDATE reservations SET status='cancelled', cancelled_at=NOW() WHERE reservation_id=%s AND status IN ('queued','ready')", "Reservation cancelled."),
+    }
+    if action not in updates:
+        abort(404)
+    sql, msg = updates[action]
+    with connection() as conn:
+        cur=conn.cursor()
+        cur.execute(sql, (reservation_id,))
+        conn.commit()
+        changed = cur.rowcount
+        cur.close()
+    flash(msg if changed else "Reservation could not be updated.", "success" if changed else "error")
+    return redirect(url_for("reservations"))
 
 
 @app.route("/staff/login", methods=["GET", "POST"])

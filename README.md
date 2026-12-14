@@ -14,13 +14,13 @@ Flask UI backed by the tables in `library_management.sql`. The app reads the liv
    $env:DB_PORT = "3306"
    $env:DB_USER = "your_mysql_user"
    $env:DB_PASSWORD = "your_mysql_password"
-   $env:DB_NAME = "harbor_library"
+   $env:DB_NAME = "librinova"
    $env:FLASK_SECRET_KEY = "replace-with-a-random-local-secret"
    $env:LIBRARIAN_PASSWORD = "set-a-private-staff-password"
    python app.py
    ```
 
-   Defaults are `127.0.0.1:3306`, user `root`, empty password, database `harbor_library`. Set `FLASK_SECRET_KEY` to a private random value before deployment.
+   Defaults are `127.0.0.1:3306`, user `root`, empty password, database `librinova`. Set `FLASK_SECRET_KEY` to a private random value before deployment.
 
 5. Open `http://127.0.0.1:5000`.
 

@@ -1,1 +1,131 @@
-{% extends 'base.html' %}{% block title %}Member registration · LibriNova{% endblock %}{% block content %}<section class="page-intro"><span class="eyebrow">MEMBER SERVICES</span><h1>Welcome a new reader.</h1><p>Create a library membership record for a visitor.</p></section><section class="form-layout"><div class="form-card"><h2>Member details</h2><p class="muted">A unique library card number is generated after registration.</p><form method="post" class="staff-form"><label>Full name <input name="name" required maxlength="200" autocomplete="name"></label><div class="form-row"><label>Email <input name="email" type="email" maxlength="254" autocomplete="email"></label><label>Phone <input name="phone" maxlength="30" autocomplete="tel"></label></div><label>Address <textarea name="address" rows="3" maxlength="500" autocomplete="street-address"></textarea></label><button class="button">Register member →</button></form></div><aside class="side-note"><span class="eyebrow">MEMBERSHIP</span><h3>Ready to get reading?</h3><p>Registration creates an active member record in the connected library database. Staff can use the generated card number for circulation.</p></aside></section>{% endblock %}
+{% extends 'base.html' %}
+{% block title %}
+  Member registration · LibriNova
+{% endblock %}
+{% block content %}
+  <section class="page-intro">
+    <span class="eyebrow">
+      MEMBER SERVICES
+    </span>
+    <h1>
+      Welcome a new reader.
+    </h1>
+    <p>
+      Create a library membership record for a visitor.
+    </p>
+  </section>
+  <section class="form-layout">
+    <div class="form-card">
+      <h2>
+        Member details
+      </h2>
+      <p class="muted">
+        A unique library card number is generated after registration.
+      </p>
+      <form method="post" class="staff-form">
+        <label>
+          Full name
+          <input name="name" required maxlength="200" autocomplete="name">
+        </label>
+        <div class="form-row">
+          <label>
+            Email
+            <input name="email" type="email" maxlength="254" autocomplete="email">
+          </label>
+          <label>
+            Phone
+            <input name="phone" maxlength="30" autocomplete="tel">
+          </label>
+        </div>
+        <label>
+          Address
+          <textarea name="address" rows="3" maxlength="500" autocomplete="street-address">
+          </textarea>
+        </label>
+        <button class="button">
+          Register member →
+        </button>
+      </form>
+    </div>
+    <aside class="side-note">
+      <span class="eyebrow">
+        MEMBERSHIP
+      </span>
+      <h3>
+        Ready to get reading?
+      </h3>
+      <p>
+        Registration creates an active member record in the connected library database. Staff can use the generated card number for circulation.
+      </p>
+    </aside>
+  </section>
+  <section class="table-section" style="margin-top:2rem">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap">
+      <h2>
+        Registered members
+      </h2>
+      <form method="get" style="display:flex;gap:.5rem">
+        <input name="q" value="{{ q or '' }}" placeholder="Search name, card, email..." style="padding:.45rem .7rem">
+        <button class="button" type="submit">
+          Search
+        </button>
+      </form>
+    </div>
+    <table class="data-table" style="margin-top:1rem">
+      <thead>
+        <tr>
+          <th>
+            Card number
+          </th>
+          <th>
+            Name
+          </th>
+          <th>
+            Email
+          </th>
+          <th>
+            Phone
+          </th>
+          <th>
+            Address
+          </th>
+          <th>
+            Status
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in members %}
+          <tr>
+            <td>
+              <code>
+                {{ m.card_number }}
+              </code>
+            </td>
+            <td>
+              {{ m.name }}
+            </td>
+            <td>
+              {{ m.email or '—' }}
+            </td>
+            <td>
+              {{ m.phone or '—' }}
+            </td>
+            <td>
+              {{ m.address or '—' }}
+            </td>
+            <td>
+              {{ m.status }}
+            </td>
+          </tr>
+        {% else %}
+          <tr>
+            <td colspan="6">
+              No members found.
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+{% endblock %}

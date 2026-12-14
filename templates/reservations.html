@@ -1,1 +1,227 @@
-{% extends 'base.html' %}{% block title %}Reservations & reports · LibriNova{% endblock %}{% block content %}<section class="page-intro"><span class="eyebrow">HOLDS &amp; REPORTS</span><h1>Reservations and reports.</h1><p>Review the active hold queue and current fine totals.</p></section><section class="section report-layout"><div class="form-card"><h2>Add a reservation</h2><form method="post" class="staff-form"><label>Member card number <input name="card_number" required placeholder="e.g. M-1001"></label><label>Book title <select name="book_id" required><option value="">Choose a title</option>{% for book in books %}<option value="{{ book.book_id }}">{{ book.title }}</option>{% endfor %}</select></label><button class="button">Add to queue →</button></form></div><div><div class="section-head"><div><span class="eyebrow">ACTIVE QUEUE</span><h2>Reservations</h2></div></div>{% if reservations %}<div class="table-wrap"><table><thead><tr><th>Position</th><th>Book</th><th>Member</th><th>Status</th><th>Requested</th></tr></thead><tbody>{% for item in reservations %}<tr><td>{{ item.queue_position }}</td><td>{{ item.title }}</td><td>{{ item.name }}<small>{{ item.card_number }}</small></td><td><span class="pill">{{ item.status|title }}</span></td><td>{{ item.reserved_at.strftime('%b %d, %Y') }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="empty panel">No active reservations in the queue.</div>{% endif %}</div><div class="fine-report"><span class="eyebrow">FINE SUMMARY</span><h2>Fines by status</h2><div class="table-wrap"><table><thead><tr><th>Status</th><th>Records</th><th>Total amount</th></tr></thead><tbody>{% for row in reports %}<tr><td>{{ row.status|title }}</td><td>{{ row.fine_count }}</td><td>{{ '%.2f'|format(row.total_amount) }}</td></tr>{% else %}<tr><td colspan="3">No fine records found.</td></tr>{% endfor %}</tbody></table></div></div></section>{% endblock %}
+{% extends 'base.html' %}
+{% block title %}
+  Reservations & reports · LibriNova
+{% endblock %}
+{% block content %}
+  <section class="page-intro">
+    <span class="eyebrow">
+      HOLDS &amp; REPORTS
+    </span>
+    <h1>
+      Reservations and reports.
+    </h1>
+    <p>
+      Review the active hold queue and current fine totals.
+    </p>
+  </section>
+  <section class="section report-layout">
+    <div class="form-card">
+      <h2>
+        Add a reservation
+      </h2>
+      <form method="post" class="staff-form">
+        <label>
+          Member card number
+          <input name="card_number" required placeholder="e.g. M-1001">
+        </label>
+        <label>
+          Book title
+          <select name="book_id" required>
+            <option value="">
+              Choose a title
+            </option>
+            {% for book in books %}
+              <option value="{{ book.book_id }}">
+                {{ book.title }}
+              </option>
+            {% endfor %}
+          </select>
+        </label>
+        <button class="button">
+          Add to queue →
+        </button>
+      </form>
+    </div>
+    <div>
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">
+            ACTIVE QUEUE
+          </span>
+          <h2>
+            Reservations
+          </h2>
+        </div>
+      </div>
+      {% if reservations %}
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>
+                  Position
+                </th>
+                <th>
+                  Book
+                </th>
+                <th>
+                  Member
+                </th>
+                <th>
+                  Status
+                </th>
+                <th>
+                  Requested
+                </th>
+                <th>
+                  Ready / Expires
+                </th>
+                <th>
+                  Actions
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in reservations %}
+                <tr>
+                  <td>
+                    {{ item.queue_position }}
+                  </td>
+                  <td>
+                    {{ item.title }}
+                  </td>
+                  <td>
+                    {{ item.name }}
+                    <small>
+                      {{ item.card_number }}
+                    </small>
+                  </td>
+                  <td>
+                    <span class="pill">
+                      {{ item.status|title }}
+                    </span>
+                  </td>
+                  <td>
+                    {{ item.reserved_at.strftime('%b %d, %Y') }}
+                  </td>
+                  <td>
+                    {% if item.expires_at %}
+                      Expires {{ item.expires_at.strftime('%b %d, %Y') }}
+                    {% elif item.ready_at %}
+                      Ready {{ item.ready_at.strftime('%b %d, %Y') }}
+                    {% else %}
+                      —
+                    {% endif %}
+                  </td>
+                  <td style="display:flex;gap:.35rem;flex-wrap:wrap">
+                    {% if item.status == 'queued' %}
+                      <form method="post" action="{{ url_for('reservation_action', reservation_id=item.reservation_id, action='ready') }}">
+                        <button class="button" type="submit">
+                          Ready
+                        </button>
+                      </form>
+                    {% endif %}
+                    <form method="post" action="{{ url_for('reservation_action', reservation_id=item.reservation_id, action='fulfill') }}">
+                      <button class="button" type="submit">
+                        Fulfill
+                      </button>
+                    </form>
+                    <form method="post" action="{{ url_for('reservation_action', reservation_id=item.reservation_id, action='cancel') }}">
+                      <button class="button" type="submit">
+                        Cancel
+                      </button>
+                    </form>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty panel">
+          No active reservations in the queue.
+        </div>
+      {% endif %}
+    </div>
+    <div class="fine-report">
+      <span class="eyebrow">
+        FINE SUMMARY
+      </span>
+      <h2>
+        Fines by status
+      </h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>
+                Status
+              </th>
+              <th>
+                Records
+              </th>
+              <th>
+                Total amount
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in reports %}
+              <tr>
+                <td>
+                  {{ row.status|title }}
+                </td>
+                <td>
+                  {{ row.fine_count }}
+                </td>
+                <td>
+                  {{ '%.2f'|format(row.total_amount) }}
+                </td>
+              </tr>
+            {% else %}
+              <tr>
+                <td colspan="3">
+                  No fine records found.
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if fines_list %}
+      <h3 style="margin-top:1.5rem">Recent fines</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Member</th>
+              <th>Book</th>
+              <th>Type</th>
+              <th>Amount</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for f in fines_list %}
+            <tr>
+              <td>{{ f.member_name }}<small>{{ f.card_number }}</small></td>
+              <td>{{ f.title }}</td>
+              <td>{{ f.fine_type|title }}</td>
+              <td>{{ '%.2f'|format(f.amount) }}</td>
+              <td>{{ f.status|title }}</td>
+              <td style="display:flex;gap:.35rem">
+                {% if f.status == 'unpaid' %}
+                <form method="post" action="{{ url_for('fine_action', fine_id=f.fine_id, action='paid') }}"><button class="button" type="submit">Paid</button></form>
+                <form method="post" action="{{ url_for('fine_action', fine_id=f.fine_id, action='waived') }}"><button class="button" type="submit">Waive</button></form>
+                {% else %}—{% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+{% endblock %}

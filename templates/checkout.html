@@ -1,1 +1,129 @@
-{% extends 'base.html' %}{% block title %}Circulation checkout · LibriNova{% endblock %}{% block content %}<section class="page-intro"><span class="eyebrow">CIRCULATION DESK</span><h1>Check out a book.</h1><p>Confirm an active member and an available physical copy.</p></section><section class="form-layout"><div class="form-card"><h2>New checkout</h2><p class="muted">The loan and copy status are saved together in a database transaction.</p><form method="post" class="staff-form"><label>Member card number <input name="card_number" required placeholder="e.g. M-1001" autocomplete="off"></label><label>Copy barcode <input name="barcode" required placeholder="Scan or enter barcode" autocomplete="off"></label><label>Due date and time <input name="due_at" type="datetime-local" required></label><button class="button">Record checkout →</button></form></div><aside class="side-note"><span class="eyebrow">AT THE DESK</span><h3>Before you confirm</h3><p>Only active members and copies marked available can be checked out. The database keeps the loan history and updates the copy status atomically.</p></aside></section>{% endblock %}
+{% extends 'base.html' %}
+{% block title %}
+  Circulation checkout · LibriNova
+{% endblock %}
+{% block content %}
+  <section class="page-intro">
+    <span class="eyebrow">
+      CIRCULATION DESK
+    </span>
+    <h1>
+      Check out a book.
+    </h1>
+    <p>
+      Confirm an active member and an available physical copy.
+    </p>
+  </section>
+  <section class="form-layout">
+    <div class="form-card">
+      <h2>
+        New checkout
+      </h2>
+      <p class="muted">
+        The loan and copy status are saved together in a database transaction.
+      </p>
+      <form method="post" class="staff-form">
+        <label>
+          Member card number
+          <input name="card_number" required placeholder="e.g. M-1001" autocomplete="off">
+        </label>
+        <label>
+          Copy barcode
+          <input name="barcode" required placeholder="Scan or enter barcode" autocomplete="off">
+        </label>
+        <label>
+          Due date and time
+          <input name="due_at" type="datetime-local" required>
+        </label>
+        <button class="button">
+          Record checkout →
+        </button>
+      </form>
+    </div>
+    <aside class="side-note">
+      <span class="eyebrow">
+        AT THE DESK
+      </span>
+      <h3>
+        Before you confirm
+      </h3>
+      <p>
+        Only active members and copies marked available can be checked out. The database keeps the loan history and updates the copy status atomically.
+      </p>
+    </aside>
+  </section>
+  <section class="table-section" style="margin-top:2rem">
+    <h2>
+      Active loans
+    </h2>
+    <table class="data-table" style="margin-top:1rem">
+      <thead>
+        <tr>
+          <th>
+            Book
+          </th>
+          <th>
+            Barcode
+          </th>
+          <th>
+            Member
+          </th>
+          <th>
+            Due at
+          </th>
+          <th>
+            Status
+          </th>
+          <th>
+            Action
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for l in active_loans %}
+          <tr>
+            <td>
+              {{ l.title }}
+            </td>
+            <td>
+              <code>
+                {{ l.barcode }}
+              </code>
+            </td>
+            <td>
+              {{ l.member_name }}
+              <br>
+              <small>
+                {{ l.card_number }}
+              </small>
+            </td>
+            <td>
+              {{ l.due_at.strftime('%b %d, %Y %H:%M') if l.due_at else '—' }}
+            </td>
+            <td>
+              {{ 'Overdue' if l.is_overdue else 'On loan' }}
+            </td>
+            <td style="display:flex;gap:.35rem">
+              <form method="post" action="{{ url_for('renew_loan', loan_id=l.loan_id) }}">
+                <button class="button" type="submit">
+                  Renew (+7d)
+                </button>
+              </form>
+              <form method="post" action="{{ url_for('return_book', loan_id=l.loan_id) }}">
+                <button class="button" type="submit">
+                  Return
+                </button>
+              </form>
+            </td>
+          </tr>
+        {% else %}
+          <tr>
+            <td colspan="6">
+              No active loans.
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+{% endblock %}
