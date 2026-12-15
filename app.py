@@ -1,19 +1,24 @@
 """LibriNova Public Library: small Flask/MySQL application for library_management.sql."""
+
+# Standard library imports: env vars, constant-time password check, context manager, dates, decorators.
 import os
 import hmac
 from contextlib import contextmanager
 from datetime import datetime
 from functools import wraps
 
+# Third-party imports: Flask web framework and MySQL connector.
 from flask import Flask, abort, flash, redirect, render_template, request, url_for, session
 import mysql.connector
 from mysql.connector import Error
 
+# Initialize Flask app, session secret key, and secure cookie settings.
 app = Flask(__name__)
 app.secret_key = os.environ.get("FLASK_SECRET_KEY", "local-development-key-change-before-deployment")
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax")
 
 
+# Decorator that blocks access to staff-only routes unless staff_id is in the session.
 def staff_required(view):
     @wraps(view)
     def wrapped(*args, **kwargs):
@@ -24,6 +29,7 @@ def staff_required(view):
 
 
 @contextmanager
+# Open a new MySQL connection using environment variables (with local defaults).
 def connection():
     conn = mysql.connector.connect(
         host=os.environ.get("DB_HOST", "127.0.0.1"),
@@ -39,6 +45,7 @@ def connection():
         conn.close()
 
 
+# Run a parameterized SELECT query and return rows as dictionaries (or one row if one=True).
 def query(sql, params=(), one=False):
     with connection() as conn:
         cursor = conn.cursor(dictionary=True)
@@ -48,22 +55,26 @@ def query(sql, params=(), one=False):
         return rows
 
 
+# Global handler for MySQL errors: logs the error and returns a 503 error page instead of crashing.
 @app.errorhandler(Error)
 def database_error(error):
     app.logger.warning("Database operation failed: %s", error)
     return render_template("error.html", message="The library database is unavailable. Check that MySQL is running, the schema is initialized, and connection settings are correct."), 503
 
 
+# Global handler for 404 Not Found: renders the custom 404 page.
 @app.errorhandler(404)
 def not_found(error):
     return render_template("404.html"), 404
 
 
+# Root URL ("/"): redirects visitors straight to the public catalog.
 @app.route("/")
 def home():
     return redirect(url_for("catalog"))
 
 
+# Staff-only operations dashboard: fetches collection totals, 4 newest books, and live loan/hold/member counts.
 @app.route("/dashboard")
 @staff_required
 def dashboard():
@@ -87,6 +98,7 @@ def dashboard():
     return render_template("home.html", stats=stats, books=books, dashboard=dashboard)
 
 
+# Public catalog: search by title/ISBN/author, filter by category, and paginate results.
 @app.route("/catalog")
 def catalog():
     term = request.args.get("q", "").strip()[:100]
@@ -107,6 +119,7 @@ def catalog():
     return render_template("catalog.html", books=books, categories=categories, term=term, category=category, page=page, pages=max(1, (total+per_page-1)//per_page), total=total)
 
 
+# Book details: shows metadata, available copy count, and (for staff) physical copy barcodes.
 @app.route("/books/<int:book_id>")
 def book_detail(book_id):
     book = query("""SELECT b.*,p.name publisher,GROUP_CONCAT(DISTINCT a.name ORDER BY ba.author_order SEPARATOR ', ') authors,
@@ -121,6 +134,7 @@ def book_detail(book_id):
     return render_template("book.html", book=book, copies_list=copies_list)
 
 
+# Staff-only: add a new physical copy barcode for a book.
 @app.route("/books/<int:book_id>/copies", methods=["POST"])
 @staff_required
 def add_book_copy(book_id):
@@ -141,10 +155,12 @@ def add_book_copy(book_id):
     return redirect(url_for("book_detail", book_id=book_id))
 
 
+# Public visitor info page: displays library hours, location, and membership instructions.
 @app.route("/about")
 def about(): return render_template("about.html")
 
 
+# Staff-only: register a new member (auto-generating M-1xxx card) and list/search members.
 @app.route("/members/register", methods=["GET", "POST"])
 @staff_required
 def member_register():
@@ -170,11 +186,13 @@ def member_register():
     return render_template("member_register.html", members=members, q=q)
 
 
+# Public reader account info page: explains that online member login is not supported and directs visitors to the desk.
 @app.route("/login")
 def login():
     return render_template("login.html")
 
 
+# Staff-only: check out an available copy to an active member (atomic transaction) and list active loans.
 @app.route("/circulation/checkout", methods=["GET", "POST"])
 @staff_required
 def checkout():
@@ -206,6 +224,7 @@ def checkout():
     return render_template("checkout.html", active_loans=active_loans)
 
 
+# Staff-only: return an active loan (sets returned_at, checkin_staff_id, and copy status='available').
 @app.route("/circulation/return/<int:loan_id>", methods=["POST"])
 @staff_required
 def return_book(loan_id):
@@ -223,6 +242,7 @@ def return_book(loan_id):
     return redirect(url_for("checkout"))
 
 
+# Staff-only: extend an active loan's due_at by 7 days and increment renewal_count.
 @app.route("/circulation/renew/<int:loan_id>", methods=["POST"])
 @staff_required
 def renew_loan(loan_id):
@@ -234,6 +254,7 @@ def renew_loan(loan_id):
     return redirect(url_for("checkout"))
 
 
+# Staff-only: add a reservation to the queue, view active holds, and view/manage fines.
 @app.route("/reservations", methods=["GET", "POST"])
 @staff_required
 def reservations():
@@ -259,6 +280,7 @@ def reservations():
     return render_template("reservations.html", reservations=rows, books=books, reports=reports, fines_list=fines_list)
 
 
+# Staff-only: mark an unpaid fine as paid or waived and record resolved_at.
 @app.route("/fines/<int:fine_id>/<action>", methods=["POST"])
 @staff_required
 def fine_action(fine_id, action):
@@ -271,6 +293,7 @@ def fine_action(fine_id, action):
     return redirect(url_for("reservations"))
 
 
+# Staff-only: update a reservation's status (ready with 3-day expiry, fulfilled, or cancelled).
 @app.route("/reservations/<int:reservation_id>/<action>", methods=["POST"])
 @staff_required
 def reservation_action(reservation_id, action):
@@ -292,6 +315,7 @@ def reservation_action(reservation_id, action):
     return redirect(url_for("reservations"))
 
 
+# Staff sign-in: verifies active employee_number in MySQL and LIBRARIAN_PASSWORD from env.
 @app.route("/staff/login", methods=["GET", "POST"])
 def staff_login():
     if request.method == "POST":
@@ -311,6 +335,7 @@ def staff_login():
     return render_template("staff_login.html")
 
 
+# Staff sign-out: clears the session cookie, flashes a confirmation, and redirects to the catalog.
 @app.route("/staff/logout", methods=["POST"])
 def staff_logout():
     session.clear()
@@ -318,5 +343,6 @@ def staff_logout():
     return redirect(url_for("catalog"))
 
 
+# Entry point when running `python app.py` directly (debug mode only if FLASK_DEBUG=1).
 if __name__ == "__main__":
     app.run(debug=os.environ.get("FLASK_DEBUG") == "1")
